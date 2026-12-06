@@ -32,6 +32,7 @@ def load():
         'st_scale': read('결과_스트레스_정원축소.csv', index_col=0),
         'st_close': read('결과_스트레스_폐쇄.csv', index_col=0),
         'st_break': read('결과_스트레스_한계점.csv'),
+        'st_local': read('결과_스트레스_국지폐쇄.csv', index_col=0),
         'region': read('결과_구별요약.csv', index_col=0),
         'info': read('결과_정보.csv'),
     }
@@ -392,8 +393,8 @@ with tab3:
                     '<td style="padding:6px;text-align:right;color:%s;font-weight:600;white-space:nowrap">%s명</td><td style="padding:6px;text-align:right;color:%s;white-space:nowrap">%s m</td></tr>'
                     % (i, short, desc[i], num(r['정원 합']), GRAY, num(r['기존_못 들어감']), BLUE, num(r['김백정_못 들어감']), BLUE, num(r['김백정_평균거리(m)'])))
     rows.append('</table>')
-    show('<div class="card">' + ''.join(rows) + '</div>', 420)
-    st.caption('읽는 법: 4·5단계는 김백정의 배정 규칙만 바꾸므로 기존 방식 값은 그대로입니다. 3단계에서 평균 이동이 줄어드는 건 단지 주민이 실제 위치인 자기 단지에서 출발하는 것으로 계산되기 때문입니다. 2단계(집기)는 정원을 0.3%만 줄여 영향이 작습니다. 김백정 못 들어감이 모든 단계에서 0명인 것은 정원이 인구의 2.3배로 충분할 때의 결과이고, 정원이 지금의 절반 아래로 줄면 달라집니다(아래 스트레스 테스트).')
+    show('<div class="card">' + ''.join(rows) + '</div>', 410)
+    st.caption('읽는 법: 4·5단계는 김백정의 배정 규칙만 바꾸므로 기존 방식 값은 그대로입니다. 3단계에서 평균 이동이 줄어드는 건 단지 주민이 실제 위치인 자기 단지에서 출발하는 것으로 계산되기 때문입니다. 2단계(집기)는 정원을 0.3%만 줄여 영향이 작습니다. 김백정 못 들어감이 모든 단계에서 0명인 것은 정원이 인구의 2.3배로 충분할 때의 결과이고, 정원이 지금의 절반 아래로 줄면 달라집니다(한계점·개선점 탭의 스트레스 테스트).')
     sl = ['0', '1', '2', '3', '4', '5']
     sv = lambda col: [float(v) for v in stage[col].iloc[:6]]
     ev = lambda who: [a + b for a, b in zip(sv('승강기없는곳 약자_' + who), sv('승강기모름 약자_' + who))]
@@ -411,7 +412,7 @@ with tab3:
                             '이송지원_인원', '이송지원_동수', '승강기없는곳 약자_김백정', '승강기모름 약자_김백정']])
 
     st.subheader('가정값을 바꿔도 결론이 같은가 (민감도)')
-    st.caption('차량 점유·집기 가정을 낙관/비관으로, 약자 보행속도를 0.7 m/s로 바꿔 다시 계산. 막대 = 기존 방식에서 못 들어가는 사람. 이 범위에서는 정원 합이 2%만 움직여서 결과가 거의 같습니다. 청주 정원이 인구의 2.3배라 여유가 크기 때문이고, 김백정이 특별히 강하다는 뜻이 아닙니다. 아래 스트레스 테스트에서 훨씬 세게 흔듭니다.')
+    st.caption('차량 점유·집기 가정을 낙관/비관으로, 약자 보행속도를 0.7 m/s로 바꿔 다시 계산. 막대 = 기존 방식에서 못 들어가는 사람. 이 범위에서는 정원 합이 2%만 움직여서 결과가 거의 같습니다. 청주 정원이 인구의 2.3배라 여유가 크기 때문이고, 김백정이 특별히 강하다는 뜻이 아닙니다. "한계점·개선점" 탭의 스트레스 테스트에서 훨씬 세게 흔듭니다.')
     sens = data['sens']
     smax = max(sens['기존_못 들어감'].max(), 1)
     body = ['<div class="card">']
@@ -425,6 +426,32 @@ with tab3:
     with st.expander('민감도 표 보기'):
         st.dataframe(sens[['정원 합', '기존_못 들어감', '기존_넘친 대피소', '김백정_못 들어감', '김백정_평균거리(m)', '이송지원_인원']])
 
+
+    st.caption('정원을 크게 줄이거나 대피소를 닫았을 때 김백정이 버티는지는 "한계점·개선점" 탭의 스트레스 테스트에서 봅니다.')
+
+# ------------------------------------------------------------------ 탭 4
+with tab4:
+    st.header('한계점과 개선점')
+    st.caption('이 결과를 그대로 믿지 말고 어디까지 믿을 수 있는지 먼저 보세요. 아래 숫자는 이 앱의 결과에서 가져온 값입니다.')
+    comp4 = data['compare']
+    d_old, d_new = comp4.loc['평균 이동거리(m)', '기존 방식'], comp4.loc['평균 이동거리(m)', '김백정']
+    miss_lo, miss_hi = stage['기존_못 들어감'].min(), stage['기존_못 들어감'].max()
+    bs_ = dict(zip(data['st_break']['항목'], data['st_break']['값']))['무너지는 정원 비율(%)']
+    st.subheader('한계점: 이 결과의 약한 부분')
+    lim = [
+        ('기록 없음', '과거 대피 기록이 없어 결과는 검증값이 아닌 추정입니다.'),
+        ('100% 가정', '전 주민이 배정표를 따른다고 가정했습니다. 비율을 낮추면 안내가 닿는 정도가 관건입니다.'),
+        ('%s~%s명' % (num(miss_lo), num(miss_hi)), '단계마다 기존 방식의 못 들어가는 사람이 달라집니다. 김백정은 모든 단계에서 0명입니다.'),
+        ('+%sm' % num(d_new - d_old), '모두를 넣는 대신 더 멀리 걷습니다. 평균 이동 %s → %sm (직선거리, 낮 인구는 주민등록 기준).' % (num(d_old), num(d_new))),
+        ('정원 %.0f%% 아래' % bs_, '정원이 지금의 절반 아래로 줄면 김백정도 무너집니다. 40%%에서는 %s명이 못 들어갑니다(기존 방식 %s명). 가정이 이보다 나쁘면 이 결과는 못 믿습니다.' % (num(data['st_scale'].loc[40, '김백정_못 들어감']), num(data['st_scale'].loc[40, '기존_못 들어감']))),
+        ('자료 없음', '경사로·화장실·비상용품 자료가 없고, 현장 확인 가점의 크기는 팀이 정한 값입니다.'),
+    ]
+    body = ['<div class="grid">']
+    for t, d in lim:
+        body.append('<div class="card" style="border-left:6px solid %s"><div style="font-size:24px;font-weight:800;color:%s;line-height:1.15">%s</div>'
+                    '<div style="color:#444;line-height:1.5;margin-top:6px">%s</div></div>' % (ORANGE, ORANGE, t, d))
+    body.append('</div>')
+    show(''.join(body), 340)
 
     st.subheader('스트레스 테스트: 정원이 크게 줄면 김백정도 무너지나')
     stb = dict(zip(data['st_break']['항목'], data['st_break']['값']))
@@ -450,31 +477,18 @@ with tab3:
                        num(r['김백정_못 들어감(평균)']), num(r['김백정_못 들어감(최악)']), num(r['김백정_평균거리(m)'])))
     body.append('</div>')
     show(''.join(body), 60 + 44 * len(sc2))
-    st.caption('읽는 법: 정원이 줄수록 두 방식 모두 못 들어가는 사람이 늘지만 김백정은 절반 가까이 줄 때까지 0명으로 버팁니다. 대신 평균 이동거리가 크게 늘어납니다(정원 50%%에서 %sm). 무너진 뒤에도 기존 방식보다는 적게 들어가지 못합니다.' % num(ss.loc[50, '김백정_평균거리(m)']))
-
-# ------------------------------------------------------------------ 탭 4
-with tab4:
-    st.header('한계점과 개선점')
-    st.caption('이 결과를 그대로 믿지 말고 어디까지 믿을 수 있는지 먼저 보세요. 아래 숫자는 이 앱의 결과에서 가져온 값입니다.')
-    comp4 = data['compare']
-    d_old, d_new = comp4.loc['평균 이동거리(m)', '기존 방식'], comp4.loc['평균 이동거리(m)', '김백정']
-    miss_lo, miss_hi = stage['기존_못 들어감'].min(), stage['기존_못 들어감'].max()
-    bs_ = dict(zip(data['st_break']['항목'], data['st_break']['값']))['무너지는 정원 비율(%)']
-    st.subheader('한계점: 이 결과의 약한 부분')
-    lim = [
-        ('기록 없음', '과거 대피 기록이 없어 결과는 검증값이 아닌 추정입니다.'),
-        ('100% 가정', '전 주민이 배정표를 따른다고 가정했습니다. 비율을 낮추면 안내가 닿는 정도가 관건입니다.'),
-        ('%s~%s명' % (num(miss_lo), num(miss_hi)), '단계마다 기존 방식의 못 들어가는 사람이 달라집니다. 김백정은 모든 단계에서 0명입니다.'),
-        ('+%sm' % num(d_new - d_old), '모두를 넣는 대신 더 멀리 걷습니다. 평균 이동 %s → %sm (직선거리, 낮 인구는 주민등록 기준).' % (num(d_old), num(d_new))),
-        ('정원 %.0f%% 아래' % bs_, '정원이 지금의 절반 아래로 줄면 김백정도 무너집니다. 40%%에서는 %s명이 못 들어갑니다(기존 방식 %s명). 가정이 이보다 나쁘면 이 결과는 못 믿습니다.' % (num(data['st_scale'].loc[40, '김백정_못 들어감']), num(data['st_scale'].loc[40, '기존_못 들어감']))),
-        ('자료 없음', '경사로·화장실·비상용품 자료가 없고, 현장 확인 가점의 크기는 팀이 정한 값입니다.'),
-    ]
-    body = ['<div class="grid">']
-    for t, d in lim:
-        body.append('<div class="card" style="border-left:6px solid %s"><div style="font-size:24px;font-weight:800;color:%s;line-height:1.15">%s</div>'
-                    '<div style="color:#444;line-height:1.5;margin-top:6px">%s</div></div>' % (ORANGE, ORANGE, t, d))
+    sl_ = data['st_local']
+    lmx = max(sl_['기존_못 들어감(평균)'].max(), 1)
+    body = ['<div class="card"><div class="t">한 구 전체 또는 한 지점 주변이 한꺼번에 닫혔을 때 (폭격·침수처럼 가까운 곳이 같이 당하는 경우)</div>']
+    for nm, r in sl_.iterrows():
+        body.append('<div class="row"><div class="lab" style="width:190px">%s</div><div style="flex:1"><div class="bar" style="width:%.1f%%;background:%s"></div></div>'
+                    '<div class="val" style="width:80px">%s명</div><div style="width:290px;color:%s;font-weight:600">김백정 평균 %s명 · 최악 %s명 · 평균 %sm</div></div>'
+                    % (nm, 100 * r['기존_못 들어감(평균)'] / lmx, GRAY, num(r['기존_못 들어감(평균)']), BLUE if r['김백정_못 들어감(평균)'] < 1 else RED,
+                       num(r['김백정_못 들어감(평균)']), num(r['김백정_못 들어감(최악)']), num(r['김백정_평균거리(m)'])))
     body.append('</div>')
-    show(''.join(body), 340)
+    show(''.join(body), 60 + 44 * len(sl_))
+    st.caption('읽는 법: 정원이 줄수록 두 방식 모두 못 들어가는 사람이 늘지만 김백정은 절반 가까이 줄 때까지 0명으로 버팁니다. 대신 평균 이동거리가 크게 늘어납니다(정원 50%%에서 %sm). 무너진 뒤에도 못 들어가는 사람은 기존 방식보다 적습니다. 진짜 대가는 걷는 거리입니다. 한 구가 통째로 닫히면 사람들은 평균 2~3km를 걸어야 하고(걸어서 30분 안팎 이상), 이 계산은 그 길이 실제로 안전하다는 것까지는 보지 않습니다.' % num(ss.loc[50, '김백정_평균거리(m)']))
+
 
     st.subheader('개선점: 상태 점수를 배정 계산 안에 넣기')
     st.markdown('처음 구상(B)은 동마다 대피소에 점수를 매겨 각자 가장 높은 곳으로 가는 방식이었습니다. 설명은 쉽지만 두 동이 서로 모르고 같은 곳을 고르면 정원이 넘칩니다. 지금 방식(A)은 한꺼번에 나눠서 못 들어가는 사람을 0명으로 만들었지만 대피소 상태는 승강기 정도만 봅니다. 둘을 합친 방식(C)은 상태 점수를 배정 계산 안에 넣어, 못 들어가는 사람은 0명으로 두면서 상태가 나쁜 대피소로 가는 사람을 줄이려는 것입니다.')
