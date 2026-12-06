@@ -85,6 +85,36 @@ def pair_cards(items):
     return ''.join(out)
 
 
+def check_list(df):
+    # 현장 확인 점수가 높은 대피소를 한 줄씩. 점 = 점수, 막대 길이 = 배정 인원, 배지 = 위험 조건
+    import html as _h
+    top = max(df['배정_합'].max(), 1)
+    o = ['<style>.cl{display:flex;align-items:center;gap:10px;padding:6px 4px;border-bottom:1px solid #eef0f3}'
+         '.cl .nm{width:230px;flex:none;line-height:1.25}.cl .nm small{color:#888}.cl .sc{width:78px;flex:none;letter-spacing:1px;white-space:nowrap}'
+         '.cl .bw{flex:1;display:flex;align-items:center;gap:6px;min-width:80px}.cl .bg{flex:none;width:250px;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}'
+         '.pill{font-size:11px;padding:1px 7px;border-radius:9px;white-space:nowrap;background:#eef0f3;color:#555}'
+         '.pill.r{background:#fbe3e0;color:#b3261e}.pill.o{background:#fdeccf;color:#9a5b00}.hd{font-size:11px;color:#888;border-bottom:1px solid #d9dde2}</style>']
+    o.append('<div class="cl hd"><div class="nm">대피소</div><div class="sc">점수</div><div class="bw">배정 인원 (명)</div><div class="bg">확인할 조건</div></div>')
+    mx = max(6, int(df['현장확인점수'].max()))
+    for _, r in df.iterrows():
+        sc = int(r['현장확인점수'])
+        col = RED if sc >= 5 else ORANGE
+        dots = '<span style="color:%s">%s</span><span style="color:#d5d9de">%s</span>' % (col, '●' * sc, '●' * (mx - sc))
+        parts = [p.strip() for p in str(r['약자조건']).split('·')]
+        pills = []
+        for p in parts:
+            cls = 'r' if '없음' in p and '승강기' in p else 'o' if '모름' in p else ''
+            pills.append('<span class="pill %s">%s</span>' % (cls, _h.escape(p)))
+        pills.append('<span class="pill %s">%s</span>' % ('r' if '없음' in str(r['개방책임']) else '', _h.escape(str(r['개방책임']))))
+        if str(r['위험등급']) == '높음':
+            pills.append('<span class="pill r">주변 위험 높음</span>')
+        w = 100 * r['배정_합'] / top
+        o.append('<div class="cl"><div class="nm">%s<br><small>%s</small></div><div class="sc" title="%d점">%s</div>'
+                 '<div class="bw"><div class="bar" style="width:%.1f%%;background:%s;max-width:82%%"></div><div class="val">%s</div></div>'
+                 '<div class="bg">%s</div></div>' % (_h.escape(str(r['시설명'])), _h.escape(str(r['구'])), sc, dots, w, col, num(r['배정_합']), ''.join(pills)))
+    return ''.join(o)
+
+
 def line_svg(title, xlabels, series, fmt=num, unit=''):
     # series: (이름, 색, 값 목록). 값이 0부터 시작하는 단일 축. 처음과 끝 값만 글자로 표시
     w, h, l, r, t, b = 360, 190, 44, 70, 14, 30
@@ -293,7 +323,9 @@ with tab2:
                  r['시설명'], r['현장확인점수'], r['유형'], r['약자조건'], r['개방책임'], r['위험등급'], num(r['실효_새벽']), num(r['배정_합'])))
     check = card[card['현장확인점수'] >= 3].sort_values(['현장확인점수', '수용인원'], ascending=False)
     st.markdown('3점 이상 %d곳' % len(check))
-    st.dataframe(check[['현장확인점수', '구', '시설명', '약자조건', '개방책임', '위험등급', '배정_합']].reset_index(drop=True))
+    show(check_list(check), 60 + 44 * len(check))
+    with st.expander('3점 이상 표 보기'):
+        st.dataframe(check[['현장확인점수', '구', '시설명', '약자조건', '개방책임', '위험등급', '배정_합']].reset_index(drop=True))
     with st.expander('대피소 239곳 스탯카드 전체 보기'):
         cols = ['현장확인점수', '구', '시설명', '유형', '수용인원', '실효_새벽', '실효비율', '배정_합', '혼잡단계', '약자조건', '개방책임', '위험등급', '핵', '화학']
         st.dataframe(card.sort_values(['현장확인점수', '수용인원'], ascending=False)[cols].reset_index(drop=True))
