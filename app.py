@@ -38,7 +38,7 @@ def load(version):
     }
 
 
-data = load("2026-12-06-파괴시나리오")
+data = load("2026-12-06-v3")
 card, plan, guide = data['card'], data['plan'], data['guide']
 BIG_CUT = card['배정_합'].quantile(0.90)      # 배정 인원 상위 10% 경계 (현장 확인 가점)
 info = dict(zip(data['info']['항목'], data['info']['값']))
