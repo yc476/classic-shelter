@@ -19,7 +19,7 @@ if html is not None:
 
 
 @st.cache_data
-def load():
+def load(version):
     def read(name, **kw):
         return pd.read_csv(os.path.join(RESULT, name), encoding='utf-8-sig', **kw)
     return {
@@ -38,7 +38,7 @@ def load():
     }
 
 
-data = load()
+data = load("2026-12-06-파괴시나리오")
 card, plan, guide = data['card'], data['plan'], data['guide']
 BIG_CUT = card['배정_합'].quantile(0.90)      # 배정 인원 상위 10% 경계 (현장 확인 가점)
 info = dict(zip(data['info']['항목'], data['info']['값']))
