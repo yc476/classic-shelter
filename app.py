@@ -310,11 +310,12 @@ with tab2:
 
     st.subheader('동별 취약도 지도')
     legend([('#f6e3b4', '취약도 40 미만'), ('#f0b35a', '40~60'), ('#e0701f', '60~80'), ('#b3261e', '80 이상')])
-    st.caption('점이 클수록 이동약자가 많은 동 · 검은 테두리 = 걸어서 15분 안에 못 가는 이동약자가 있는 동(이송 지원 대상)')
+    big_t = guide[guide['이송지원'] >= 1000]
+    st.caption('점이 클수록 이동약자가 많은 동 · 검은 테두리 = 걸어서 15분 안에 못 가는 이동약자가 1,000명 이상인 동(이송 지원 우선 대상, %d개 동이 이송 지원 인원의 %d%% 차지). 기준선 1,000명은 팀이 정한 값' % (len(big_t), round(100 * big_t['이송지원'].sum() / guide['이송지원'].sum())))
     vcolor = lambda r: '#f6e3b4' if r['취약도'] < 40 else '#f0b35a' if r['취약도'] < 60 else '#e0701f' if r['취약도'] < 80 else '#b3261e'
     dots_map(guide, '위도', '경도', vcolor, lambda r: 4 + r['이동약자'] ** 0.5 / 5,
              lambda r: '<b>%s %s</b> (%d위 · %.1f점)<br>이동약자 %s명 · 이송 지원 %s명' % (r['구'], r['동'], r['순위'], r['취약도'], num(r['이동약자']), num(r['이송지원'])),
-             outline=lambda r: '#222' if r['이송지원'] > 0 else vcolor(r))
+             outline=lambda r: '#222' if r['이송지원'] >= 1000 else vcolor(r))
     with st.expander('동별 취약도 표 보기'):
         st.dataframe(guide.sort_values('순위')[['순위', '구', '동', '취약도', '수요압박', '약자비중', '도보한계', '대피소질', '이동약자', '이송지원']].reset_index(drop=True))
 
