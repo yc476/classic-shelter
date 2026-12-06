@@ -110,7 +110,7 @@ def line_svg(title, xlabels, series, fmt=num, unit=''):
 
 
 def legend(items):
-    st.markdown(' &nbsp; '.join('<span style="color:%s">●</span> %s' % (c, t) for c, t in items), unsafe_allow_html=True)
+    st.markdown(' &nbsp; '.join('<span style="color:%s">●</span> %s' % (c, t.replace('~', '–')) for c, t in items), unsafe_allow_html=True)   # ~~가 줄 긋기로 읽혀서
 
 
 def base_map(center, zoom):
