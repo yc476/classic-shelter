@@ -36,6 +36,7 @@ def load():
 
 data = load()
 card, plan, guide = data['card'], data['plan'], data['guide']
+BIG_CUT = card['배정_합'].quantile(0.90)      # 배정 인원 상위 10% 경계 (현장 확인 가점)
 info = dict(zip(data['info']['항목'], data['info']['값']))
 
 STAGE_COLOR = {'여유': '#2563a6', '보통': '#2563a6', '혼잡': '#e08a00', '만석': '#c0392b'}
@@ -108,6 +109,10 @@ def check_list(df):
         pills.append('<span class="pill %s">%s</span>' % ('r' if '없음' in str(r['개방책임']) else '', _h.escape(str(r['개방책임']))))
         if str(r['위험등급']) == '높음':
             pills.append('<span class="pill r">주변 위험 높음</span>')
+        if r['배정_합'] >= BIG_CUT:
+            pills.append('<span class="pill o">배정 인원 상위 10%</span>')
+        if pd.notna(r['준공']) and r['준공'] <= 1996:
+            pills.append('<span class="pill o">1996년 이전 준공</span>')
         w = 100 * r['배정_합'] / top
         o.append('<div class="cl"><div class="nm">%s<br><small>%s</small></div><div class="sc" title="%d점">%s</div>'
                  '<div class="bw"><div class="bar" style="width:%.1f%%;background:%s;max-width:82%%"></div><div class="val">%s</div></div>'
@@ -314,8 +319,9 @@ with tab2:
         st.dataframe(guide.sort_values('순위')[['순위', '구', '동', '취약도', '수요압박', '약자비중', '도보한계', '대피소질', '이동약자', '이송지원']].reset_index(drop=True))
 
     st.subheader('현장 확인이 먼저 필요한 대피소')
-    st.caption('가점: 승강기 없는데 약자 배정 +2 · 승강기 모르는데 약자 배정 +1 · 새벽 개방 불확실 +2 · 80% 넘게 참 +2 · 1996년 이전 준공 +1 · 주변 위험 높음 +1')
-    legend([('#d5d9de', '0점 (154곳)'), ('#f0b35a', '1~2점'), ('#e0701f', '3~4점'), ('#b3261e', '5점 이상')])
+    st.caption('가점: 승강기 없는데 약자 배정 +2 · 승강기 있는지 없는지도 모르는데 약자 배정 +1 · 새벽 개방 불확실 +2 · 배정 인원 상위 10% +2 · 1996년 이전 준공 +1 · 주변 위험 높음 +1')
+    st.caption('새벽 실효 정원 기준 배정 결과에서 계산합니다. 점수 크기와 기준선은 공식 기준이 아니라 팀이 정한 값이고, 정확한 서열이 아니라 먼저 가 볼 후보 목록입니다. 근거는 노트북 3-8, 3-8-1')
+    legend([('#d5d9de', '0점 (%d곳)' % int((card['현장확인점수'] == 0).sum())), ('#f0b35a', '1~2점'), ('#e0701f', '3~4점'), ('#b3261e', '5점 이상')])
     fcolor = lambda r: '#d5d9de' if r['현장확인점수'] == 0 else '#f0b35a' if r['현장확인점수'] < 3 else '#e0701f' if r['현장확인점수'] < 5 else '#b3261e'
     dots_map(card.sort_values('현장확인점수'), '위도', '경도', fcolor,
              lambda r: 2.5 if r['현장확인점수'] == 0 else 4 + min(8, r['수용인원'] / 5000),
