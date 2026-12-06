@@ -394,7 +394,7 @@ with tab3:
                     % (i, short, desc[i], num(r['정원 합']), GRAY, num(r['기존_못 들어감']), BLUE, num(r['김백정_못 들어감']), BLUE, num(r['김백정_평균거리(m)'])))
     rows.append('</table>')
     show('<div class="card">' + ''.join(rows) + '</div>', 410)
-    st.caption('읽는 법: 4·5단계는 김백정의 배정 규칙만 바꾸므로 기존 방식 값은 그대로입니다. 3단계에서 평균 이동이 줄어드는 건 단지 주민이 실제 위치인 자기 단지에서 출발하는 것으로 계산되기 때문입니다. 2단계(집기)는 정원을 0.3%만 줄여 영향이 작습니다. 김백정 못 들어감이 모든 단계에서 0명인 것은 정원이 인구의 2.3배로 충분할 때의 결과이고, 정원이 지금의 절반 아래로 줄면 달라집니다(한계점·개선점 탭의 스트레스 테스트).')
+    st.caption('읽는 법: 4·5단계는 김백정의 배정 규칙만 바꾸므로 기존 방식 값은 그대로입니다. 3단계에서 평균 이동이 줄어드는 건 단지 주민이 실제 위치인 자기 단지에서 출발하는 것으로 계산되기 때문입니다. 2단계(집기)는 정원을 0.3%만 줄여 영향이 작습니다. 김백정 못 들어감이 모든 단계에서 0명인 것은 정원이 인구의 2.3배로 충분할 때의 결과이고, 정원이 지금의 절반 아래로 줄면 달라집니다(한계점·개선점 탭의 한계 시험).')
     sl = ['0', '1', '2', '3', '4', '5']
     sv = lambda col: [float(v) for v in stage[col].iloc[:6]]
     ev = lambda who: [a + b for a, b in zip(sv('승강기없는곳 약자_' + who), sv('승강기모름 약자_' + who))]
@@ -412,7 +412,7 @@ with tab3:
                             '이송지원_인원', '이송지원_동수', '승강기없는곳 약자_김백정', '승강기모름 약자_김백정']])
 
     st.subheader('가정값을 바꿔도 결론이 같은가 (민감도)')
-    st.caption('차량 점유·집기 가정을 낙관/비관으로, 약자 보행속도를 0.7 m/s로 바꿔 다시 계산. 막대 = 기존 방식에서 못 들어가는 사람. 이 범위에서는 정원 합이 2%만 움직여서 결과가 거의 같습니다. 청주 정원이 인구의 2.3배라 여유가 크기 때문이고, 김백정이 특별히 강하다는 뜻이 아닙니다. "한계점·개선점" 탭의 스트레스 테스트에서 훨씬 세게 흔듭니다.')
+    st.caption('차량 점유·집기 가정을 낙관/비관으로, 약자 보행속도를 0.7 m/s로 바꿔 다시 계산. 막대 = 기존 방식에서 못 들어가는 사람. 이 범위에서는 정원 합이 2%만 움직여서 결과가 거의 같습니다. 청주 정원이 인구의 2.3배라 여유가 크기 때문이고, 김백정이 특별히 강하다는 뜻이 아닙니다. "한계점·개선점" 탭의 한계 시험에서 훨씬 세게 흔듭니다.')
     sens = data['sens']
     smax = max(sens['기존_못 들어감'].max(), 1)
     body = ['<div class="card">']
@@ -427,7 +427,7 @@ with tab3:
         st.dataframe(sens[['정원 합', '기존_못 들어감', '기존_넘친 대피소', '김백정_못 들어감', '김백정_평균거리(m)', '이송지원_인원']])
 
 
-    st.caption('정원을 크게 줄이거나 대피소를 닫았을 때 김백정이 버티는지는 "한계점·개선점" 탭의 스트레스 테스트에서 봅니다.')
+    st.caption('정원을 크게 줄이거나 대피소를 닫았을 때 김백정이 버티는지는 "한계점·개선점" 탭의 한계 시험에서 봅니다.')
 
 # ------------------------------------------------------------------ 탭 4
 with tab4:
@@ -453,14 +453,14 @@ with tab4:
     body.append('</div>')
     show(''.join(body), 340)
 
-    st.subheader('스트레스 테스트: 정원이 크게 줄면 김백정도 무너지나')
+    st.subheader('한계 시험: 정원이 크게 줄거나 대피소가 닫히면 김백정도 무너지나')
     stb = dict(zip(data['st_break']['항목'], data['st_break']['값']))
     bs, bcap, bpop = stb['무너지는 정원 비율(%)'], stb['무너지는 정원 합'], stb['인구']
     st.caption('전시에는 대피소가 파손되거나 문을 열 사람이 없어 쓸 수 있는 자리가 크게 줄 수 있습니다. 모든 대피소 정원을 같은 비율로 줄이거나, 대피소를 무작위로 닫아 보았습니다. 닫은 곳은 기존 방식도 가장 가까운 열린 곳을 씁니다.')
     st.markdown('결과: 정원이 지금의 %.0f%%(%s명, 인구의 %.2f배) 아래로 내려가면 김백정도 못 들어가는 사람이 생깁니다. 그 위에서는 0명입니다.' % (bs, num(bcap), bcap / bpop))
     ss = data['st_scale']
     smx = max(ss['기존_못 들어감'].max(), 1)
-    body = ['<div class="card"><div class="t">정원을 같은 비율로 줄였을 때 (막대 = 기존 방식에서 못 들어가는 사람)</div>']
+    body = ['<div class="card"><div class="t">정원을 같은 비율로 줄였을 때 (회색 막대 = 기존 방식에서 못 들어가는 사람, 오른쪽 파란·빨간 글씨 = 김백정)</div>']
     for sc, r in ss.iterrows():
         body.append('<div class="row"><div class="lab" style="width:100px">정원 %d%%</div><div style="flex:1"><div class="bar" style="width:%.1f%%;background:%s"></div></div>'
                     '<div class="val" style="width:80px">%s명</div><div style="width:230px;color:%s;font-weight:600">김백정 %s명 · 평균 %sm</div></div>'
@@ -469,7 +469,7 @@ with tab4:
     show(''.join(body), 60 + 44 * len(ss))
     sc2 = data['st_close']
     cmx = max(sc2['기존_못 들어감(평균)'].max(), 1)
-    body = ['<div class="card"><div class="t">대피소를 무작위로 닫았을 때 (20번 평균, 막대 = 기존 방식에서 못 들어가는 사람)</div>']
+    body = ['<div class="card"><div class="t">대피소를 무작위로 닫았을 때 (20번 평균, 회색 막대 = 기존 방식에서 못 들어가는 사람, 오른쪽 파란·빨간 글씨 = 김백정)</div>']
     for fr, r in sc2.iterrows():
         body.append('<div class="row"><div class="lab" style="width:100px">%d%% 닫음</div><div style="flex:1"><div class="bar" style="width:%.1f%%;background:%s"></div></div>'
                     '<div class="val" style="width:80px">%s명</div><div style="width:290px;color:%s;font-weight:600">김백정 평균 %s명 · 최악 %s명 · 평균 %sm</div></div>'
