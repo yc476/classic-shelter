@@ -58,7 +58,7 @@ CSS = ('<meta charset="utf-8"><style>body{margin:0;font-family:-apple-system,"Ma
        '.bar{height:16px;border-radius:0 4px 4px 0;min-width:2px}.val{font-weight:600;white-space:nowrap}'
        '.note{color:#777;font-size:12px;margin-top:6px}.big{font-size:20px;font-weight:700}'
        '.seg{height:18px;border-right:2px solid #fff;box-sizing:border-box}.dot{display:inline-block;width:10px;height:10px;'
-       'border-radius:2px;margin-right:4px}.lg{margin:0 12px 6px 0;white-space:nowrap}</style>')
+       'border-radius:2px;margin-right:4px}.lg{margin:0 12px 6px 0;white-space:nowrap}.donuts{display:grid;grid-template-columns:repeat(5,1fr);gap:14px 10px}.dn{text-align:center}</style>')
 
 
 def show(body, height):
@@ -247,7 +247,7 @@ with tab2:
         st.dataframe(region)
 
     st.subheader('43개 동 취약도: 어디가 가장 위험한가')
-    st.caption('취약도 = 수요 압박 30 + 약자 비중 25 + 도보 한계 25 + 대피소 질 20 (각 항목을 43개 동 안에서 0~1로 맞춘 뒤 가중합, 100점 만점). 막대 한 칸이 그 항목이 점수에 얹은 만큼입니다.')
+    st.caption('취약도 = 수요 압박 30 + 약자 비중 25 + 도보 한계 25 + 대피소 질 20 (각 항목을 43개 동 안에서 0~1로 맞춘 뒤 가중합, 100점 만점). 도넛의 색 조각이 그 항목이 점수에 얹은 만큼입니다.')
     parts = [('수요압박', '수요 압박 (기존 방식이면 못 들어가는 비율)', 0.30, BLUE), ('약자비중', '약자 비중', 0.25, '#7b3fa0'),
              ('도보한계', '도보 한계 (이동약자 중 15분 밖)', 0.25, ORANGE), ('대피소질', '대피소 질 (배정 대피소 실효 비율)', 0.20, '#3f9b8a')]
     norm = lambda col: (guide[col] - guide[col].min()) / (guide[col].max() - guide[col].min())
@@ -255,15 +255,23 @@ with tab2:
     for key, _, wgt, _ in parts:
         comp_df[key] = 100 * wgt * norm(key)
     comp_df = comp_df.sort_values('순위').head(10)
-    body = ['<div class="card"><div>' + ''.join('<span class="lg"><span class="dot" style="background:%s"></span>%s</span>' % (c, n) for _, n, _, c in parts) + '</div>']
+    # 동마다 도넛 하나: 한 바퀴 = 100점, 색칠된 길이 = 취약도, 색 = 항목별로 얹은 점수
+    circ = 2 * 3.14159265 * 40
+    body = ['<div><div style="margin-bottom:8px">' + ''.join('<span class="lg"><span class="dot" style="background:%s"></span>%s</span>' % (c, n) for _, n, _, c in parts) + '</div><div class="donuts">']
     for _, r in comp_df.iterrows():
-        segs = ''.join('<div class="seg" style="width:%.2f%%;background:%s" title="%s %.1f점"></div>' % (r[k], c, n, r[k]) for k, n, _, c in parts)
-        mark = ORANGE if r['동'].endswith(('면', '읍')) else '#555'
-        body.append('<div class="row"><div style="width:120px;flex:none"><b style="color:%s">%d위 %s</b><br><span style="color:#777;font-size:11px">%s</span></div>'
-                    '<div style="flex:1;display:flex;background:#f4f5f7;border-radius:3px;overflow:hidden">%s</div><div class="val" style="width:40px">%.1f</div></div>'
-                    % (mark, r['순위'], r['동'], r['구'], segs, r['취약도']))
-    body.append('<div class="note">주황 글씨 = 읍·면 (상위 6곳이 모두 읍·면). 막대 전체 길이 = 100점.</div></div>')
-    show(''.join(body), 120 + 52 * 10)
+        svg = ['<svg viewBox="0 0 100 100" width="100%" style="max-width:150px"><circle cx="50" cy="50" r="40" fill="none" stroke="#eef0f3" stroke-width="16"/>']
+        start = 0.0
+        for k, n, _, c in parts:
+            ln = r[k] / 100 * circ
+            svg.append('<circle cx="50" cy="50" r="40" fill="none" stroke="%s" stroke-width="16" stroke-dasharray="%.2f %.2f" stroke-dashoffset="%.2f" '
+                       'transform="rotate(-90 50 50)"><title>%s %.1f점</title></circle>' % (c, max(ln - 0.8, 0), circ, -start, n, r[k]))
+            start += ln
+        svg.append('<text x="50" y="56" text-anchor="middle" font-size="19" font-weight="700" fill="#222">%.1f</text></svg>' % r['취약도'])
+        mark = ORANGE if r['동'].endswith(('면', '읍')) else '#444'
+        body.append('<div class="dn">%s<div style="font-weight:700;color:%s">%d위 %s</div><div style="color:#777;font-size:12px">%s</div></div>'
+                    % (''.join(svg), mark, r['순위'], r['동'], r['구']))
+    body.append('</div><div class="note">한 바퀴 = 100점, 색칠된 만큼이 취약도. 주황 글씨 = 읍·면 (상위 6곳이 모두 읍·면). 색 조각에 마우스를 올리면 항목별 점수.</div></div>')
+    show(''.join(body), 460)
 
     st.subheader('동별 취약도 지도')
     legend([('#f6e3b4', '취약도 40 미만'), ('#f0b35a', '40~60'), ('#e0701f', '60~80'), ('#b3261e', '80 이상')])
