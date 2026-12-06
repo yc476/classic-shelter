@@ -367,15 +367,41 @@ with tab3:
         dots_map(card.sort_values('배정_합'), '위도', '경도', ncol, lambda r: 2.5 + min(13, r['배정_합'] ** 0.5 / 17),
                  lambda r: '<b>%s</b><br>김백정 %s명 · 혼잡률 %.0f%% (%s)' % (r['시설명'], num(r['배정_합']), r['혼잡률'] * 100, r['혼잡단계']), zoom=10)
 
-    st.subheader('요소를 한 번에 하나씩 더할 때')
-    st.caption('0 서류 정원 · 1 차량 점유 · 2 집기 · 3 출발점 보정 · 4 배정 규칙 개선 · 5 대피소 안 약자 조건(1인 1.43㎡, 승강기 모름 벌점). 0단계 = 11/23 최종본.')
+    st.subheader('현실 조건을 하나씩 더하면 결과가 어떻게 달라지나')
+    st.caption('같은 계산을 6번 돌립니다. 0단계는 서류에 적힌 정원 그대로이고, 1~5단계는 앞 단계 위에 현실 조건을 하나씩 더 얹습니다. '
+               '어느 조건이 결과를 얼마나 바꾸는지 따로 떼어 보려는 비교입니다. 아래 그래프의 가로축 0~5가 이 단계 번호입니다.')
     stage = data['stage']
+    st6 = stage.iloc[:6]
+    desc = ['대피소 정원을 서류에 적힌 그대로 씁니다. 11/23에 제출한 최종본과 같은 숫자입니다.',
+            '지하주차장에 차가 서 있어 못 쓰는 면적을 뺍니다.',
+            '대피소 안의 집기·시설이 차지하는 면적을 뺍니다.',
+            '아파트 단지 주민은 동 중심이 아니라 자기 단지 지하주차장에서 출발한다고 계산합니다. 기존 방식에도 똑같이 적용합니다.',
+            '배정 규칙을 고칩니다. 약자부터 배정, 승강기 없는 곳은 멀리 느끼도록 벌점, 모든 대피소를 80%까지 먼저 채워 분산.',
+            '약자 1명이 차지하는 자리를 1.43명분으로 계산하고, 승강기 유무를 모르는 곳도 벌점을 줍니다.']
+    rows = ['<table style="width:100%%;border-collapse:collapse;font-size:13px"><tr style="color:#888;text-align:left">'
+            '<th style="padding:4px 6px">단계</th><th style="padding:4px 6px">추가한 현실 조건</th><th style="padding:4px 6px;text-align:right">쓸 수 있는 정원</th>'
+            '<th style="padding:4px 6px;text-align:right;color:%s">기존 방식 못 들어감</th><th style="padding:4px 6px;text-align:right;color:%s">김백정 못 들어감</th>'
+            '<th style="padding:4px 6px;text-align:right;color:%s">김백정 평균 이동</th></tr>' % (GRAY, BLUE, BLUE)]
+    for i, (name, r) in enumerate(st6.iterrows()):
+        short = name.split(' ', 1)[1].lstrip('+ ').split(' (')[0] if i else '서류 정원 그대로'
+        rows.append('<tr style="border-top:1px solid #eceff2"><td style="padding:6px;white-space:nowrap;font-weight:700">%d. %s</td><td style="padding:6px;color:#555">%s</td>'
+                    '<td style="padding:6px;text-align:right;white-space:nowrap">%s명</td><td style="padding:6px;text-align:right;color:%s;white-space:nowrap">%s명</td>'
+                    '<td style="padding:6px;text-align:right;color:%s;font-weight:600;white-space:nowrap">%s명</td><td style="padding:6px;text-align:right;color:%s;white-space:nowrap">%s m</td></tr>'
+                    % (i, short, desc[i], num(r['정원 합']), GRAY, num(r['기존_못 들어감']), BLUE, num(r['김백정_못 들어감']), BLUE, num(r['김백정_평균거리(m)'])))
+    rows.append('</table>')
+    show('<div class="card">' + ''.join(rows) + '</div>', 420)
     sl = ['0', '1', '2', '3', '4', '5']
     sv = lambda col: [float(v) for v in stage[col].iloc[:6]]
     ev = lambda who: [a + b for a, b in zip(sv('승강기없는곳 약자_' + who), sv('승강기모름 약자_' + who))]
-    show('<div class="grid">' + line_svg('못 들어가는 사람', sl, [('기존 방식', GRAY, sv('기존_못 들어감')), ('김백정', BLUE, sv('김백정_못 들어감'))], unit='명')
-         + line_svg('김백정 평균 이동거리', sl, [('김백정', BLUE, sv('김백정_평균거리(m)'))], unit='m')
-         + line_svg('승강기 없거나 모르는 곳에 간 약자', sl, [('기존 방식', GRAY, ev('기존')), ('김백정', BLUE, ev('김백정'))], unit='명') + '</div>', 270)
+    show('<div class="grid">' + line_svg('자리가 없어 못 들어가는 사람 (적을수록 좋음)', sl, [('기존 방식', GRAY, sv('기존_못 들어감')), ('김백정', BLUE, sv('김백정_못 들어감'))], unit='명')
+         + line_svg('김백정 방식의 평균 이동거리 (짧을수록 좋음)', sl, [('김백정', BLUE, sv('김백정_평균거리(m)'))], unit='m')
+         + line_svg('승강기가 없거나 모르는 대피소에 배정된 약자 (적을수록 좋음)', sl, [('기존 방식', GRAY, ev('기존')), ('김백정', BLUE, ev('김백정'))], unit='명') + '</div>', 290)
+    s0, s5 = st6.iloc[0], st6.iloc[5]
+    st.caption('읽는 법: 김백정 방식은 어느 단계에서도 못 들어가는 사람이 0명입니다. 기존 방식은 단계에 따라 %s~%s명이 남습니다. '
+               '대신 최종 단계에서 김백정의 평균 이동거리는 %s m로, 기존 방식(%s m)보다 %s m 더 걷습니다. 자리를 고르게 나누는 대가입니다. '
+               '약자가 승강기 없거나 모르는 대피소에 배정되는 수는 기존 방식 %s명인 반면 김백정은 %s명(0단계 %s명)입니다.'
+               % (num(st6['기존_못 들어감'].min()), num(st6['기존_못 들어감'].max()), num(s5['김백정_평균거리(m)']), num(s5['기존_평균거리(m)']),
+                  num(s5['김백정_평균거리(m)'] - s5['기존_평균거리(m)']), num(ev('기존')[5]), num(ev('김백정')[5]), num(ev('김백정')[0])))
     with st.expander('단계별 표 보기'):
         st.dataframe(stage[['정원 합', '기존_못 들어감', '기존_넘친 대피소', '김백정_못 들어감', '김백정_평균거리(m)',
                             '이송지원_인원', '이송지원_동수', '승강기없는곳 약자_김백정', '승강기모름 약자_김백정']])
