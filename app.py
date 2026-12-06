@@ -120,6 +120,13 @@ def base_map(center, zoom):
     m = folium.Map(location=center, zoom_start=zoom, tiles=None)          # CartoDB는 이제 API 키가 필요해서 Esri 회색 지도
     folium.TileLayer(esri % 'Base', attr='Esri', name='바탕', max_native_zoom=13, max_zoom=18).add_to(m)
     folium.TileLayer(esri % 'Reference', attr='Esri', name='지명', overlay=True, max_native_zoom=13, max_zoom=18).add_to(m)
+    # 안 보이는 탭 안에서 그려지면 지도 크기가 0일 때 시작해서 위치·확대가 틀어짐 -> 크기가 생기면 한 번 다시 맞춤
+    fix = ("(function(){var m=window['%s'],c=[%f,%f],z=%d,done=false;"
+           "function fit(){if(document.body.clientWidth>50&&document.body.clientHeight>50){m.invalidateSize();"
+           "if(!done){m.setView(c,z,{animate:false});done=true;}}}"
+           "if(window.ResizeObserver){new ResizeObserver(fit).observe(document.body);}"
+           "window.addEventListener('load',function(){setTimeout(fit,50);});})();" % (m.get_name(), center[0], center[1], zoom))
+    m.get_root().script.add_child(folium.Element(fix))
     return m
 
 
@@ -158,11 +165,7 @@ def draw_map(center, zoom, shelters, dong_row=None, lines=None):
         for limit in [0.8, 1.6, 3.2, 6.4, 12.8]:
             if km > limit:
                 zoom = zoom - 1
-    # 한국은 이 지도가 13단계까지만 있어서 더 확대하면 13단계 그림을 키워서 보여 줌
-    esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_%s/MapServer/tile/{z}/{y}/{x}'
-    m = folium.Map(location=center, zoom_start=zoom, tiles=None)          # CartoDB는 이제 API 키가 필요해서 Esri 회색 지도
-    folium.TileLayer(esri % 'Base', attr='Esri', name='바탕', max_native_zoom=13, max_zoom=18).add_to(m)
-    folium.TileLayer(esri % 'Reference', attr='Esri', name='지명', overlay=True, max_native_zoom=13, max_zoom=18).add_to(m)
+    m = base_map(center, zoom)
     for _, r in shelters.iterrows():
         popup = ('<b>%s</b><br>서류 %s명 → 실효 %s명 (%.0f%%)<br>배정 %s명 · %s<br>약자: %s · 새벽 개방: %s<br>'
                  '주변 위험: %s · 현장 확인 %d점' % (
