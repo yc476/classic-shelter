@@ -443,7 +443,7 @@ with tab4:
         ('100% 가정', '전 주민이 배정표를 따른다고 가정했습니다. 비율을 낮추면 안내가 닿는 정도가 관건입니다.'),
         ('%s~%s명' % (num(miss_lo), num(miss_hi)), '단계마다 기존 방식의 못 들어가는 사람이 달라집니다. 김백정은 모든 단계에서 0명입니다.'),
         ('+%sm' % num(d_new - d_old), '모두를 넣는 대신 더 멀리 걷습니다. 평균 이동 %s → %sm (직선거리, 낮 인구는 주민등록 기준).' % (num(d_old), num(d_new))),
-        ('정원 %.0f%% 아래' % bs_, '정원이 인구보다 적어지는 지점(지금의 약 46%%) 아래로 줄면 어떤 방식으로도 전원 수용은 불가능하고 김백정도 못 들어가는 사람이 생깁니다. 40%%에서는 %s명이 못 들어갑니다(기존 방식 %s명). 가정이 이보다 나쁘면 이 결과는 못 믿습니다.' % (num(data['st_scale'].loc[40, '김백정_못 들어감']), num(data['st_scale'].loc[40, '기존_못 들어감']))),
+        ('정원 합 < 인구', '정원 합이 인구보다 적어지는 지점(지금의 약 %.0f%%)부터는 어떤 방식으로도 전원 수용이 불가능합니다. 정원 큰 대피소 30곳이 파괴되면 김백정도 %s명이 못 들어갑니다(기존 방식 %s명). 그 위에서는 0명이지만 걷는 거리가 2~3km로 멀어집니다.' % (bs_, num(data['st_local'].loc['정원 큰 대피소부터 30곳 파괴', '김백정_못 들어감(평균)']), num(data['st_local'].loc['정원 큰 대피소부터 30곳 파괴', '기존_못 들어감(평균)']))),
         ('자료 없음', '경사로·화장실·비상용품 자료가 없고, 현장 확인 가점의 크기는 팀이 정한 값입니다.'),
     ]
     body = ['<div class="grid">']
@@ -453,23 +453,15 @@ with tab4:
     body.append('</div>')
     show(''.join(body), 340)
 
-    st.subheader('한계 시험: 정원이 크게 줄거나 대피소가 닫히면 김백정은 어디까지 버티나')
+    st.subheader('한계 시험: 대피소가 파괴되거나 사라지면 김백정은 어디까지 버티나')
     stb = dict(zip(data['st_break']['항목'], data['st_break']['값']))
     bs, bcap, bpop = stb['무너지는 정원 비율(%)'], stb['무너지는 정원 합'], stb['인구']
-    st.caption('전시에는 대피소가 파손되거나 문을 열 사람이 없어 쓸 수 있는 자리가 크게 줄 수 있습니다. 모든 대피소 정원을 같은 비율로 줄이거나, 대피소를 무작위로 닫아 보았습니다. 닫은 곳은 기존 방식도 가장 가까운 열린 곳을 씁니다.')
-    st.markdown('결과: 정원이 지금의 %.0f%%(%s명, 인구의 %.2f배) 아래로 내려가면 김백정도 못 들어가는 사람이 생깁니다. 그 위에서는 0명입니다.' % (bs, num(bcap), bcap / bpop))
-    ss = data['st_scale']
-    smx = max(ss['기존_못 들어감'].max(), 1)
-    body = ['<div class="card"><div class="t">정원을 같은 비율로 줄였을 때 (회색 막대 = 기존 방식에서 못 들어가는 사람, 오른쪽 파란·빨간 글씨 = 김백정)</div>']
-    for sc, r in ss.iterrows():
-        body.append('<div class="row"><div class="lab" style="width:100px">정원 %d%%</div><div style="flex:1"><div class="bar" style="width:%.1f%%;background:%s"></div></div>'
-                    '<div class="val" style="width:80px">%s명</div><div style="width:230px;color:%s;font-weight:600">김백정 %s명 · 평균 %sm</div></div>'
-                    % (int(sc), 100 * r['기존_못 들어감'] / smx, GRAY, num(r['기존_못 들어감']), BLUE if r['김백정_못 들어감'] < 1 else RED, num(r['김백정_못 들어감']), num(r['김백정_평균거리(m)'])))
-    body.append('</div>')
-    show(''.join(body), 60 + 44 * len(ss))
+    st.caption('전시에는 대피소가 폭격으로 사라지거나 파손되고, 문을 열 사람이 없어 쓸 수 있는 자리가 크게 줄 수 있습니다. 대피소를 무작위로, 한 구 단위로, 한 지점 주변으로, 정원이 큰 곳부터 없애 보았습니다. 없어진 곳은 기존 방식도 가장 가까운 열린 곳을 씁니다. 낮에는 차 점유가 달라져 정원이 달라집니다(주민은 거주지 그대로, 낮 인구 이동 자료는 없습니다). 마지막에는 정원을 일괄로 줄여 한계 지점을 찾았습니다.')
+    slx = data['st_local']
+    st.markdown('결과: 대피소가 무작위로 40%%까지 사라지거나, 한 구가 통째로 사라지거나, 정원 큰 대피소 20곳이 파괴돼도 못 들어가는 사람은 0명입니다. 대신 걷는 거리가 2~3km로 늘어납니다. 한계는 정원 합이 인구보다 적어지는 지점(지금의 %.0f%%, %s명)입니다. 정원 큰 대피소 30곳이 파괴되면 정원 합이 %s명으로 인구보다 적어져 김백정도 %s명이 못 들어가지만, 기존 방식은 %s명입니다.' % (bs, num(bcap), num(slx.loc['정원 큰 대피소부터 30곳 파괴', '정원 합']), num(slx.loc['정원 큰 대피소부터 30곳 파괴', '김백정_못 들어감(평균)']), num(slx.loc['정원 큰 대피소부터 30곳 파괴', '기존_못 들어감(평균)'])))
     sc2 = data['st_close']
     cmx = max(sc2['기존_못 들어감(평균)'].max(), 1)
-    body = ['<div class="card"><div class="t">대피소를 무작위로 닫았을 때 (20번 평균, 회색 막대 = 기존 방식에서 못 들어가는 사람, 오른쪽 파란·빨간 글씨 = 김백정)</div>']
+    body = ['<div class="card"><div class="t">대피소를 무작위로 없앴을 때 (20번 평균, 회색 막대 = 기존 방식에서 못 들어가는 사람, 오른쪽 파란·빨간 글씨 = 김백정)</div>']
     for fr, r in sc2.iterrows():
         body.append('<div class="row"><div class="lab" style="width:100px">%d%% 닫음</div><div style="flex:1"><div class="bar" style="width:%.1f%%;background:%s"></div></div>'
                     '<div class="val" style="width:80px">%s명</div><div style="width:290px;color:%s;font-weight:600">김백정 평균 %s명 · 최악 %s명 · 평균 %sm</div></div>'
@@ -479,7 +471,7 @@ with tab4:
     show(''.join(body), 60 + 44 * len(sc2))
     sl_ = data['st_local']
     lmx = max(sl_['기존_못 들어감(평균)'].max(), 1)
-    body = ['<div class="card"><div class="t">한 구 전체 또는 한 지점 주변이 한꺼번에 닫혔을 때 (폭격·침수처럼 가까운 곳이 같이 당하는 경우)</div>']
+    body = ['<div class="card"><div class="t">한 구 전체·한 지점 주변·정원 큰 곳부터 대피소가 사라졌을 때, 그리고 낮 정원 (폭격처럼 가까운 곳이 같이 당하는 경우)</div>']
     for nm, r in sl_.iterrows():
         body.append('<div class="row"><div class="lab" style="width:190px">%s</div><div style="flex:1"><div class="bar" style="width:%.1f%%;background:%s"></div></div>'
                     '<div class="val" style="width:80px">%s명</div><div style="width:290px;color:%s;font-weight:600">김백정 평균 %s명 · 최악 %s명 · 평균 %sm</div></div>'
@@ -487,7 +479,16 @@ with tab4:
                        num(r['김백정_못 들어감(평균)']), num(r['김백정_못 들어감(최악)']), num(r['김백정_평균거리(m)'])))
     body.append('</div>')
     show(''.join(body), 60 + 44 * len(sl_))
-    st.caption('읽는 법: 정원이 줄수록 두 방식 모두 못 들어가는 사람이 늘지만 김백정은 절반 가까이 줄 때까지 0명으로 버팁니다. 대신 평균 이동거리가 크게 늘어납니다(정원 50%%에서 %sm). 정원이 인구보다 적어진 뒤에도 못 들어가는 사람은 기존 방식보다 적습니다. 진짜 대가는 걷는 거리입니다. 한 구가 통째로 닫히면 사람들은 평균 2~3km를 걸어야 하고(걸어서 30분 안팎 이상), 이 계산은 그 길이 실제로 안전하다는 것까지는 보지 않습니다.' % num(ss.loc[50, '김백정_평균거리(m)']))
+    ss = data['st_scale']
+    smx = max(ss['기존_못 들어감'].max(), 1)
+    body = ['<div class="card"><div class="t">(보조) 정원을 같은 비율로 줄였을 때 = 인구가 같은 비율로 늘어난 것과 같은 계산 (회색 막대 = 기존 방식에서 못 들어가는 사람, 오른쪽 파란·빨간 글씨 = 김백정)</div>']
+    for sc, r in ss.iterrows():
+        body.append('<div class="row"><div class="lab" style="width:100px">정원 %d%%</div><div style="flex:1"><div class="bar" style="width:%.1f%%;background:%s"></div></div>'
+                    '<div class="val" style="width:80px">%s명</div><div style="width:230px;color:%s;font-weight:600">김백정 %s명 · 평균 %sm</div></div>'
+                    % (int(sc), 100 * r['기존_못 들어감'] / smx, GRAY, num(r['기존_못 들어감']), BLUE if r['김백정_못 들어감'] < 1 else RED, num(r['김백정_못 들어감']), num(r['김백정_평균거리(m)'])))
+    body.append('</div>')
+    show(''.join(body), 60 + 44 * len(ss))
+    st.caption('읽는 법: 대피소가 사라질수록 두 방식 모두 못 들어가는 사람이 늘지만 김백정은 정원 합이 인구보다 적어지기 전까지 0명으로 버팁니다. 대신 평균 이동거리가 크게 늘어납니다(정원 50%%에서 %sm). 정원이 인구보다 적어진 뒤에도 못 들어가는 사람은 기존 방식보다 적습니다. 진짜 대가는 걷는 거리입니다. 한 구가 통째로 닫히면 사람들은 평균 2~3km를 걸어야 하고(걸어서 30분 안팎 이상), 이 계산은 그 길이 실제로 안전하다는 것까지는 보지 않습니다.' % num(ss.loc[50, '김백정_평균거리(m)']))
 
 
     st.subheader('직접 바꿔 보기: 코드 값 하나를 바꾸면 결과가 어떻게 되나')
