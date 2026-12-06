@@ -1,5 +1,5 @@
-# 클래식 — 전시 대피소 사전 배정 (스트림릿 앱)
-# 이 앱은 계산하지 않는다. 노트북(클래식_통합본.ipynb)이 만든 '결과' 폴더의 CSV만 읽어서 보여 준다.
+# 김백정 — 전시 대피소 사전 배정 (스트림릿 앱)
+# 이 앱은 계산하지 않는다. 노트북(김백정_통합본.ipynb)이 만든 '결과' 폴더의 CSV만 읽어서 보여 준다.
 # -> 노트북과 앱의 숫자가 항상 같다. 계산을 바꾸면 노트북을 다시 돌리고 '결과' 폴더를 다시 올린다.
 import os
 import pandas as pd
@@ -11,7 +11,7 @@ except ImportError:
 
 RESULT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '결과')
 
-st.set_page_config(page_title='클래식 — 전시 대피소 사전 배정', layout='wide')
+st.set_page_config(page_title='김백정 — 전시 대피소 사전 배정', layout='wide')
 if html is not None:
     # 크롬이 이 페이지를 영어로 보고 자동 번역하면 한국어가 이상하게 바뀜 -> 번역하지 말라고 표시
     html("<script>const d = window.parent.document; d.documentElement.lang = 'ko';"
@@ -27,7 +27,7 @@ def load():
         'plan': read('결과_배정표.csv'),
         'guide': read('결과_동별_안내와_취약도.csv'),
         'stage': read('결과_단계별.csv', index_col=0),
-        'compare': read('결과_기존vs클래식.csv', index_col=0),
+        'compare': read('결과_기존vs김백정.csv', index_col=0),
         'sens': read('결과_민감도.csv', index_col=0),
         'region': read('결과_구별요약.csv', index_col=0),
         'info': read('결과_정보.csv'),
@@ -47,6 +47,97 @@ def rate_color(rate):
     if rate < 0.7:
         return '#e08a00'
     return '#2563a6'
+
+
+
+GRAY, BLUE, ORANGE, RED = '#9aa3ad', '#2563a6', '#e08a00', '#c0392b'
+CSS = ('<meta charset="utf-8"><style>body{margin:0;font-family:-apple-system,"Malgun Gothic",sans-serif;color:#222;font-size:13px}'
+       '.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}'
+       '.card{border:1px solid #e3e6ea;border-radius:10px;padding:12px 14px}.t{font-weight:600;margin-bottom:8px}'
+       '.row{display:flex;align-items:center;gap:8px;margin:5px 0}.lab{width:62px;color:#555;flex:none}'
+       '.bar{height:16px;border-radius:0 4px 4px 0;min-width:2px}.val{font-weight:600;white-space:nowrap}'
+       '.note{color:#777;font-size:12px;margin-top:6px}.big{font-size:20px;font-weight:700}'
+       '.seg{height:18px;border-right:2px solid #fff;box-sizing:border-box}.dot{display:inline-block;width:10px;height:10px;'
+       'border-radius:2px;margin-right:4px}.lg{margin:0 12px 6px 0;white-space:nowrap}</style>')
+
+
+def show(body, height):
+    if html is None:
+        return
+    html(CSS + body, height=height)
+
+
+def num(v):
+    return format(int(round(v)), ',')
+
+
+def pair_cards(items):
+    # items: (제목, 단위, 기존, 김백정, 설명). 막대 길이는 두 값 중 큰 쪽을 100%로
+    out = ['<div class="grid">']
+    for title, unit, old, new, note in items:
+        top = max(old, new, 1)
+        out.append('<div class="card"><div class="t">%s</div>' % title)
+        for lab, v, col in [('기존 방식', old, GRAY), ('김백정', new, BLUE)]:
+            out.append('<div class="row"><div class="lab">%s</div><div style="flex:1"><div class="bar" style="width:%.1f%%;background:%s"></div></div>'
+                       '<div class="val">%s%s</div></div>' % (lab, 100 * v / top, col, num(v), unit))
+        out.append('<div class="note">%s</div></div>' % note)
+    out.append('</div>')
+    return ''.join(out)
+
+
+def line_svg(title, xlabels, series, fmt=num, unit=''):
+    # series: (이름, 색, 값 목록). 값이 0부터 시작하는 단일 축. 처음과 끝 값만 글자로 표시
+    w, h, l, r, t, b = 360, 190, 44, 70, 14, 30
+    top = max(max(v) for _, _, v in series) * 1.1 or 1
+    xs = [l + i * (w - l - r) / (len(xlabels) - 1) for i in range(len(xlabels))]
+    y = lambda v: t + (h - t - b) * (1 - v / top)
+    o = ['<div class="card"><div class="t">%s</div><svg viewBox="0 0 %d %d" width="100%%">' % (title, w, h)]
+    for k in range(4):
+        gv = top * k / 3
+        o.append('<line x1="%d" x2="%d" y1="%.1f" y2="%.1f" stroke="#eceff2"/><text x="%d" y="%.1f" font-size="10" fill="#888" text-anchor="end">%s</text>'
+                 % (l, w - r, y(gv), y(gv), l - 4, y(gv) + 3, fmt(gv)))
+    for i, lab in enumerate(xlabels):
+        o.append('<text x="%.1f" y="%d" font-size="10" fill="#666" text-anchor="middle">%s</text>' % (xs[i], h - 14, lab))
+    for name, col, vals in series:
+        pts = ' '.join('%.1f,%.1f' % (xs[i], y(v)) for i, v in enumerate(vals))
+        o.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="2"/>' % (pts, col))
+        for i, v in enumerate(vals):
+            o.append('<circle cx="%.1f" cy="%.1f" r="3" fill="%s"><title>%s %s단계: %s%s</title></circle>' % (xs[i], y(v), col, name, i, fmt(v), unit))
+        o.append('<text x="%.1f" y="%.1f" font-size="11" font-weight="600" fill="%s">%s%s</text>' % (xs[-1] + 6, y(vals[-1]) + 4, col, fmt(vals[-1]), unit))
+        o.append('<text x="%.1f" y="%.1f" font-size="11" fill="%s" text-anchor="start">%s</text>' % (xs[0] + 2, y(vals[0]) - 7, col, fmt(vals[0])))
+    o.append('</svg><div class="note">%s</div></div>' % ' · '.join('<span style="color:%s">●</span> %s' % (c, n) for n, c, _ in series))
+    return ''.join(o)
+
+
+def legend(items):
+    st.markdown(' &nbsp; '.join('<span style="color:%s">●</span> %s' % (c, t) for c, t in items), unsafe_allow_html=True)
+
+
+def base_map(center, zoom):
+    import folium
+    # 한국은 이 지도가 13단계까지만 있어서 더 확대하면 13단계 그림을 키워서 보여 줌
+    esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_%s/MapServer/tile/{z}/{y}/{x}'
+    m = folium.Map(location=center, zoom_start=zoom, tiles=None)          # CartoDB는 이제 API 키가 필요해서 Esri 회색 지도
+    folium.TileLayer(esri % 'Base', attr='Esri', name='바탕', max_native_zoom=13, max_zoom=18).add_to(m)
+    folium.TileLayer(esri % 'Reference', attr='Esri', name='지명', overlay=True, max_native_zoom=13, max_zoom=18).add_to(m)
+    return m
+
+
+def dots_map(rows, lat, lon, color, radius, popup, center=(36.64, 127.49), zoom=11, height=470, outline=None):
+    # rows의 각 줄을 점 하나로: 색(color), 크기(radius), 눌렀을 때 글(popup)을 함수로 받음
+    try:
+        import folium
+        if html is None:
+            raise ImportError
+    except ImportError:
+        st.map(rows.rename(columns={lat: 'lat', lon: 'lon'})[['lat', 'lon']])
+        return
+    m = base_map(list(center), zoom)
+    for _, r in rows.iterrows():
+        edge = outline(r) if outline else color(r)
+        folium.CircleMarker([r[lat], r[lon]], radius=radius(r), color=edge, weight=2 if outline else 1, fill=True,
+                            fill_color=color(r), fill_opacity=0.8, popup=folium.Popup(popup(r), max_width=300)).add_to(m)
+    html(m.get_root().render(), height=height)
 
 
 def draw_map(center, zoom, shelters, dong_row=None, lines=None):
@@ -91,14 +182,14 @@ def draw_map(center, zoom, shelters, dong_row=None, lines=None):
 
 
 # ------------------------------------------------------------------ 옆 메뉴
-st.sidebar.title('클래식')
+st.sidebar.title('김백정')
 st.sidebar.caption('가까운 대피소가 아니라, 들어갈 수 있는 대피소로')
 st.sidebar.markdown('기준: 대피소 %s · %s · 인구 %s' % (info.get('대피소', ''), info.get('동', ''), info.get('인구', '')))
 st.sidebar.markdown('시나리오: %s' % info.get('시나리오', ''))
 st.sidebar.markdown('결과 파일 생성일: %s' % info.get('생성일', ''))
-st.sidebar.caption('숫자는 노트북(클래식_통합본.ipynb) 결과 그대로. 지도 색: 빨강 실효 50% 미만 · 주황 50~70% · 파랑 70% 이상')
+st.sidebar.caption('숫자는 노트북(김백정_통합본.ipynb) 결과 그대로. 지도 색: 빨강 실효 50% 미만 · 주황 50~70% · 파랑 70% 이상')
 
-tab1, tab2, tab3 = st.tabs(['대피소 지도·추천', '지역 수요·공급 분석', '기존 방식 vs 클래식'])
+tab1, tab2, tab3 = st.tabs(['대피소 지도·추천', '지역 수요·공급 분석', '기존 방식 vs 김백정'])
 
 # ------------------------------------------------------------------ 탭 1
 with tab1:
@@ -136,40 +227,120 @@ with tab1:
 with tab2:
     st.header('지역 수요·공급 분석')
     region = data['region']
-    st.subheader('구별 수용률: 서류 vs 실효 (새벽)')
-    st.bar_chart(region[['서류 수용률(%)', '실효 수용률(%)']])
-    st.dataframe(region)
 
-    st.subheader('43개 동 취약도 순위')
-    st.caption('수요 압박 30 (기존 방식이면 못 들어가는 비율) · 약자 비중 25 · 도보 한계 25 (이동약자 중 15분 밖) · 대피소 질 20 (배정 대피소 실효 비율). 각 항목은 43개 동 안에서 0~1로 맞춘 뒤 가중합.')
-    vul = guide.sort_values('순위')[['순위', '구', '동', '취약도', '수요압박', '약자비중', '도보한계', '대피소질', '이송지원']]
-    st.bar_chart(vul.head(10).set_index('동')['취약도'])
-    st.dataframe(vul.reset_index(drop=True))
+    st.subheader('구별 수용률: 서류 정원 vs 실효 정원 (새벽)')
+    st.caption('수용률 = 정원 ÷ 그 구 인구. 100%보다 길어도 정원이 인구보다 많다는 뜻일 뿐, 어느 동에 몰리는지는 아래 지도와 3번 탭에서 봅니다.')
+    top = max(region['서류 수용률(%)'].max(), 100)
+    body = ['<div class="card">']
+    for gu, r in region.iterrows():
+        body.append('<div class="t" style="margin-top:6px">%s <span style="font-weight:400;color:#777">인구 %s명 · 대피소 %d곳</span></div>' % (gu, num(r['총인구']), r['대피소']))
+        for lab, key, col in [('서류', '서류 수용률(%)', '#c9ced4'), ('실효', '실효 수용률(%)', BLUE)]:
+            body.append('<div class="row"><div class="lab">%s</div><div style="flex:1;position:relative"><div class="bar" style="width:%.1f%%;background:%s"></div>'
+                        '<div style="position:absolute;left:%.1f%%;top:-3px;bottom:-3px;border-left:1px dashed #555"></div></div><div class="val">%.0f%%</div></div>'
+                        % (lab, 100 * r[key] / top, col, 100 * 100 / top, r[key]))
+    body.append('<div class="note">점선 = 100% (정원이 인구와 같은 지점). 실효 = 차량·집기 감점 후.</div></div>')
+    show(''.join(body), 60 + 92 * len(region))
+    with st.expander('구별 표 보기'):
+        st.dataframe(region)
 
-    st.subheader('대피소 스탯카드 (현장 확인 순위)')
-    st.caption('현장 확인 가점: 승강기 없는데 약자 배정 +2 · 승강기 모르는데 약자 배정 +1 · 새벽 개방 불확실 +2 · 80% 넘게 참 +2 · 1996년 이전 준공 +1 · 주변 위험 높음 +1')
-    cols = ['현장확인점수', '구', '시설명', '유형', '수용인원', '실효_새벽', '실효비율', '배정_합', '혼잡단계', '약자조건', '개방책임',
-            '위험등급', '핵', '화학']
-    st.dataframe(card.sort_values(['현장확인점수', '수용인원'], ascending=False)[cols].reset_index(drop=True))
+    st.subheader('43개 동 취약도: 어디가 가장 위험한가')
+    st.caption('취약도 = 수요 압박 30 + 약자 비중 25 + 도보 한계 25 + 대피소 질 20 (각 항목을 43개 동 안에서 0~1로 맞춘 뒤 가중합, 100점 만점). 막대 한 칸이 그 항목이 점수에 얹은 만큼입니다.')
+    parts = [('수요압박', '수요 압박 (기존 방식이면 못 들어가는 비율)', 0.30, BLUE), ('약자비중', '약자 비중', 0.25, '#7b3fa0'),
+             ('도보한계', '도보 한계 (이동약자 중 15분 밖)', 0.25, ORANGE), ('대피소질', '대피소 질 (배정 대피소 실효 비율)', 0.20, '#3f9b8a')]
+    norm = lambda col: (guide[col] - guide[col].min()) / (guide[col].max() - guide[col].min())
+    comp_df = guide[['순위', '구', '동', '취약도']].copy()
+    for key, _, wgt, _ in parts:
+        comp_df[key] = 100 * wgt * norm(key)
+    comp_df = comp_df.sort_values('순위').head(10)
+    body = ['<div class="card"><div>' + ''.join('<span class="lg"><span class="dot" style="background:%s"></span>%s</span>' % (c, n) for _, n, _, c in parts) + '</div>']
+    for _, r in comp_df.iterrows():
+        segs = ''.join('<div class="seg" style="width:%.2f%%;background:%s" title="%s %.1f점"></div>' % (r[k], c, n, r[k]) for k, n, _, c in parts)
+        mark = ORANGE if r['동'].endswith(('면', '읍')) else '#555'
+        body.append('<div class="row"><div style="width:120px;flex:none"><b style="color:%s">%d위 %s</b><br><span style="color:#777;font-size:11px">%s</span></div>'
+                    '<div style="flex:1;display:flex;background:#f4f5f7;border-radius:3px;overflow:hidden">%s</div><div class="val" style="width:40px">%.1f</div></div>'
+                    % (mark, r['순위'], r['동'], r['구'], segs, r['취약도']))
+    body.append('<div class="note">주황 글씨 = 읍·면 (상위 6곳이 모두 읍·면). 막대 전체 길이 = 100점.</div></div>')
+    show(''.join(body), 120 + 52 * 10)
+
+    st.subheader('동별 취약도 지도')
+    legend([('#f6e3b4', '취약도 40 미만'), ('#f0b35a', '40~60'), ('#e0701f', '60~80'), ('#b3261e', '80 이상')])
+    st.caption('점이 클수록 이동약자가 많은 동 · 검은 테두리 = 걸어서 15분 안에 못 가는 이동약자가 있는 동(이송 지원 대상)')
+    vcolor = lambda r: '#f6e3b4' if r['취약도'] < 40 else '#f0b35a' if r['취약도'] < 60 else '#e0701f' if r['취약도'] < 80 else '#b3261e'
+    dots_map(guide, '위도', '경도', vcolor, lambda r: 4 + r['이동약자'] ** 0.5 / 5,
+             lambda r: '<b>%s %s</b> (%d위 · %.1f점)<br>이동약자 %s명 · 이송 지원 %s명' % (r['구'], r['동'], r['순위'], r['취약도'], num(r['이동약자']), num(r['이송지원'])),
+             outline=lambda r: '#222' if r['이송지원'] > 0 else vcolor(r))
+    with st.expander('동별 취약도 표 보기'):
+        st.dataframe(guide.sort_values('순위')[['순위', '구', '동', '취약도', '수요압박', '약자비중', '도보한계', '대피소질', '이동약자', '이송지원']].reset_index(drop=True))
+
+    st.subheader('현장 확인이 먼저 필요한 대피소')
+    st.caption('가점: 승강기 없는데 약자 배정 +2 · 승강기 모르는데 약자 배정 +1 · 새벽 개방 불확실 +2 · 80% 넘게 참 +2 · 1996년 이전 준공 +1 · 주변 위험 높음 +1')
+    legend([('#d5d9de', '0점 (154곳)'), ('#f0b35a', '1~2점'), ('#e0701f', '3~4점'), ('#b3261e', '5점 이상')])
+    fcolor = lambda r: '#d5d9de' if r['현장확인점수'] == 0 else '#f0b35a' if r['현장확인점수'] < 3 else '#e0701f' if r['현장확인점수'] < 5 else '#b3261e'
+    dots_map(card.sort_values('현장확인점수'), '위도', '경도', fcolor,
+             lambda r: 2.5 if r['현장확인점수'] == 0 else 4 + min(8, r['수용인원'] / 5000),
+             lambda r: '<b>%s</b> · 현장 확인 %d점<br>%s · %s<br>새벽 개방: %s · 주변 위험 %s<br>실효 %s명 · 배정 %s명' % (
+                 r['시설명'], r['현장확인점수'], r['유형'], r['약자조건'], r['개방책임'], r['위험등급'], num(r['실효_새벽']), num(r['배정_합'])))
+    check = card[card['현장확인점수'] >= 3].sort_values(['현장확인점수', '수용인원'], ascending=False)
+    st.markdown('3점 이상 %d곳' % len(check))
+    st.dataframe(check[['현장확인점수', '구', '시설명', '약자조건', '개방책임', '위험등급', '배정_합']].reset_index(drop=True))
+    with st.expander('대피소 239곳 스탯카드 전체 보기'):
+        cols = ['현장확인점수', '구', '시설명', '유형', '수용인원', '실효_새벽', '실효비율', '배정_합', '혼잡단계', '약자조건', '개방책임', '위험등급', '핵', '화학']
+        st.dataframe(card.sort_values(['현장확인점수', '수용인원'], ascending=False)[cols].reset_index(drop=True))
 
 # ------------------------------------------------------------------ 탭 3
 with tab3:
-    st.header('같은 데이터로 비교: 기존 방식 vs 클래식')
+    st.header('같은 데이터로 비교: 기존 방식 vs 김백정')
     comp = data['compare']
-    k1, k2, k3, k4 = st.columns(4)
-    k1.metric('못 들어가는 사람', '%s → %s명' % (format(int(comp.loc['못 들어가는 사람(명)', '기존 방식']), ','),
-                                          format(int(comp.loc['못 들어가는 사람(명)', '클래식']), ',')))
-    k2.metric('정원 넘친 대피소', '%d → %d곳' % (comp.loc['정원 넘친 대피소(곳)', '기존 방식'], comp.loc['정원 넘친 대피소(곳)', '클래식']))
-    k3.metric('평균 이동거리', '%d → %dm' % (comp.loc['평균 이동거리(m)', '기존 방식'], comp.loc['평균 이동거리(m)', '클래식']))
-    no_ev = comp.loc['승강기 없는 곳에 간 약자(명)'] + comp.loc['승강기 여부 모르는 곳에 간 약자(명)']
-    k4.metric('승강기 없거나 모르는 곳에 간 약자', '%s → %s명' % (format(int(no_ev['기존 방식']), ','), format(int(no_ev['클래식']), ',')))
-    st.dataframe(comp)
+    old, new = comp.loc['못 들어가는 사람(명)'], comp.loc['정원 넘친 대피소(곳)']
+    ev_old = comp.loc['승강기 없는 곳에 간 약자(명)', '기존 방식'] + comp.loc['승강기 여부 모르는 곳에 간 약자(명)', '기존 방식']
+    ev_new = comp.loc['승강기 없는 곳에 간 약자(명)', '김백정'] + comp.loc['승강기 여부 모르는 곳에 간 약자(명)', '김백정']
+    show(pair_cards([
+        ('못 들어가는 사람', '명', comp.loc['못 들어가는 사람(명)', '기존 방식'], comp.loc['못 들어가는 사람(명)', '김백정'], '가까운 곳으로만 보내면 생기는 정원 초과 인원'),
+        ('정원 넘친 대피소', '곳', comp.loc['정원 넘친 대피소(곳)', '기존 방식'], comp.loc['정원 넘친 대피소(곳)', '김백정'], '사람이 가는 대피소 중 정원을 넘긴 곳'),
+        ('승강기 없거나 모르는 곳에 간 약자', '명', ev_old, ev_new, '지하에 승강기가 없거나 확인 안 된 곳에 배정된 이동약자'),
+        ('평균 이동거리', 'm', comp.loc['평균 이동거리(m)', '기존 방식'], comp.loc['평균 이동거리(m)', '김백정'], '김백정이 더 깁니다. 가까운 곳이 차서 다른 곳으로 퍼지기 때문'),
+    ]), 190)
+
+    st.subheader('대피소마다 몇 명이 몰리나')
+    st.caption('두 지도의 점 크기는 같은 기준(가는 사람 수)입니다. 같은 239곳, 같은 사람들.')
+    ca, cb = st.columns(2)
+    with ca:
+        st.markdown('기존 방식: 가까운 곳으로만')
+        legend([(RED, '정원 초과'), (ORANGE, '정원의 70~100%'), (GRAY, '70% 미만'), ('#e3e6ea', '아무도 안 감')])
+        ocol = lambda r: '#e3e6ea' if r['기존_몰림'] == 0 else RED if r['몰림배율'] > 1 else ORANGE if r['몰림배율'] >= 0.7 else GRAY
+        dots_map(card.sort_values('기존_몰림'), '위도', '경도', ocol, lambda r: 2.5 + min(13, r['기존_몰림'] ** 0.5 / 17),
+                 lambda r: '<b>%s</b><br>기존 방식 %s명 → 실효 정원 %s명 (%.1f배)' % (r['시설명'], num(r['기존_몰림']), num(r['실효_새벽']), r['몰림배율']), zoom=10)
+    with cb:
+        st.markdown('김백정: 들어갈 수 있는 곳으로')
+        legend([('#1f4e8c', '80% (상한)'), ('#4a8fd1', '40~80%'), ('#9cc3e6', '40% 미만'), ('#e3e6ea', '아무도 안 감')])
+        ncol = lambda r: '#e3e6ea' if r['배정_합'] == 0 else '#1f4e8c' if r['혼잡률'] >= 0.8 else '#4a8fd1' if r['혼잡률'] >= 0.4 else '#9cc3e6'
+        dots_map(card.sort_values('배정_합'), '위도', '경도', ncol, lambda r: 2.5 + min(13, r['배정_합'] ** 0.5 / 17),
+                 lambda r: '<b>%s</b><br>김백정 %s명 · 혼잡률 %.0f%% (%s)' % (r['시설명'], num(r['배정_합']), r['혼잡률'] * 100, r['혼잡단계']), zoom=10)
 
     st.subheader('요소를 한 번에 하나씩 더할 때')
-    st.caption('0단계 = 11/23 최종본(서류 정원, 동 중심점 출발). 1~2 실효 정원 감점(차량, 집기), 3 출발점 보정, 4 배정 규칙 개선, 5 대피소 안 약자 조건(약자 1인 1.43㎡, 승강기 모름 벌점).')
+    st.caption('0 서류 정원 · 1 차량 점유 · 2 집기 · 3 출발점 보정 · 4 배정 규칙 개선 · 5 대피소 안 약자 조건(1인 1.43㎡, 승강기 모름 벌점). 0단계 = 11/23 최종본.')
     stage = data['stage']
-    st.dataframe(stage[['정원 합', '기존_못 들어감', '기존_넘친 대피소', '클래식_못 들어감', '클래식_평균거리(m)',
-                        '이송지원_인원', '이송지원_동수', '승강기없는곳 약자_클래식', '승강기모름 약자_클래식']])
+    sl = ['0', '1', '2', '3', '4', '5']
+    sv = lambda col: [float(v) for v in stage[col].iloc[:6]]
+    ev = lambda who: [a + b for a, b in zip(sv('승강기없는곳 약자_' + who), sv('승강기모름 약자_' + who))]
+    show('<div class="grid">' + line_svg('못 들어가는 사람', sl, [('기존 방식', GRAY, sv('기존_못 들어감')), ('김백정', BLUE, sv('김백정_못 들어감'))], unit='명')
+         + line_svg('김백정 평균 이동거리', sl, [('김백정', BLUE, sv('김백정_평균거리(m)'))], unit='m')
+         + line_svg('승강기 없거나 모르는 곳에 간 약자', sl, [('기존 방식', GRAY, ev('기존')), ('김백정', BLUE, ev('김백정'))], unit='명') + '</div>', 270)
+    with st.expander('단계별 표 보기'):
+        st.dataframe(stage[['정원 합', '기존_못 들어감', '기존_넘친 대피소', '김백정_못 들어감', '김백정_평균거리(m)',
+                            '이송지원_인원', '이송지원_동수', '승강기없는곳 약자_김백정', '승강기모름 약자_김백정']])
 
     st.subheader('가정값을 바꿔도 결론이 같은가 (민감도)')
-    st.dataframe(data['sens'][['정원 합', '기존_못 들어감', '기존_넘친 대피소', '클래식_못 들어감', '클래식_평균거리(m)', '이송지원_인원']])
+    st.caption('차량 점유·집기 가정을 낙관/비관으로, 약자 보행속도를 0.7 m/s로 바꿔 다시 계산. 막대 = 기존 방식에서 못 들어가는 사람.')
+    sens = data['sens']
+    smax = max(sens['기존_못 들어감'].max(), 1)
+    body = ['<div class="card">']
+    for case, r in sens.iterrows():
+        body.append('<div class="row"><div class="lab" style="width:130px">%s</div><div style="flex:1"><div class="bar" style="width:%.1f%%;background:%s"></div></div>'
+                    '<div class="val" style="width:78px">%s명</div><div style="width:200px;color:%s;font-weight:600">김백정 %s명 · 평균 %sm</div></div>'
+                    % (case, 100 * r['기존_못 들어감'] / smax, GRAY, num(r['기존_못 들어감']), BLUE, num(r['김백정_못 들어감']), num(r['김백정_평균거리(m)'])))
+        body.append('<div class="note" style="margin:-2px 0 4px 138px">정원 합 %s명</div>' % num(r['정원 합']))
+    body.append('</div>')
+    show(''.join(body), 70 + 58 * len(sens))
+    with st.expander('민감도 표 보기'):
+        st.dataframe(sens[['정원 합', '기존_못 들어감', '기존_넘친 대피소', '김백정_못 들어감', '김백정_평균거리(m)', '이송지원_인원']])
